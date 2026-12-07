@@ -1,6 +1,8 @@
 # Energy Pipeline
 
-Hourly electricity consumption (Provence-Alpes-Côte d'Azur) and weather (Marseille) cleaning and integration pipeline.
+![tests](https://github.com/rami547917/energy-pipeline/actions/workflows/tests.yml/badge.svg)
+
+Hourly electricity consumption (Provence-Alpes-CÃ´te d'Azur) and weather (Marseille) cleaning and integration pipeline.
 
 ## Setup
 
@@ -24,7 +26,7 @@ Run from the local frozen snapshot:
 uv run python -m energy_pipeline.pipeline --source frozen
 ```
 
-Run from the live ODRÉ and Open-Meteo APIs:
+Run from the live ODRÃ‰ and Open-Meteo APIs:
 
 ```bash
 uv run python -m energy_pipeline.pipeline --source api --days 10
