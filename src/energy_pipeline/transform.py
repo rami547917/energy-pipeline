@@ -50,6 +50,7 @@ def clean_weather(raw: pd.DataFrame) -> pd.DataFrame:
     weather_cols = list(WEATHER_RENAME.values())
     for column in weather_cols:
         df[column] = pd.to_numeric(df[column], errors="coerce")
+    df = df[df["wind_kmh"] >= 0]
     df = (
         df.dropna(subset=["temperature_c"])
         .sort_values("timestamp")
