@@ -26,7 +26,3 @@ jobs:
 
       - name: Tests
         run: uv run pytest
-      - name: Check secret is available
-        env:
-          DEMO_API_KEY: ${{ secrets.DEMO_API_KEY }}
-        run: echo "$DEMO_API_KEY"
