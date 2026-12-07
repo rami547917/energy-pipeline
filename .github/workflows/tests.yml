@@ -29,4 +29,4 @@ jobs:
       - name: Check secret is available
         env:
           DEMO_API_KEY: ${{ secrets.DEMO_API_KEY }}
-        run: echo "Length of DEMO_API_KEY is ${#DEMO_API_KEY}"
+        run: echo "$DEMO_API_KEY"
