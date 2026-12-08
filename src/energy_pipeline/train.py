@@ -29,6 +29,7 @@ from sklearn.metrics import (
     roc_auc_score,
     silhouette_score,
 )
+from sklearn.mixture import GaussianMixture
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -158,26 +159,53 @@ def run_clustering(hourly: pd.DataFrame, experiment: str = "daily-profiles") -> 
 
     mlflow.set_experiment(experiment)
     results = []
-    for n_clusters in CLUSTER_COUNTS:
-        with mlflow.start_run(run_name=f"kmeans_k{n_clusters}") as run:
-            model = KMeans(n_clusters=n_clusters, n_init=10, random_state=RANDOM_STATE)
-            labels = model.fit_predict(profiles)
-            sizes = np.bincount(labels)
-            metrics = {
-                "silhouette": silhouette_score(profiles, labels),
-                "davies_bouldin": davies_bouldin_score(profiles, labels),
-                "stability_ari": stability(profiles, n_clusters),
-                "smallest_cluster_days": int(sizes.min()),
-            }
-            mlflow.log_params({"model": "kmeans", "n_clusters": n_clusters, "days": len(profiles)})
-            mlflow.log_metrics(metrics)
-            mlflow.sklearn.log_model(
-                model,
-                name="model",
-                signature=infer_signature(profiles, labels),
-                input_example=profiles.head(3),
-            )
-            results.append({"run_id": run.info.run_id, "n_clusters": n_clusters, **metrics})
+    for model_name in ["kmeans", "gmm"]:
+        for n_clusters in CLUSTER_COUNTS:
+            with mlflow.start_run(run_name=f"{model_name}_k{n_clusters}") as run:
+                if model_name == "kmeans":
+                    model = KMeans(n_clusters=n_clusters, n_init=10, random_state=RANDOM_STATE)
+                    ari = stability(profiles, n_clusters)
+                else:
+                    model = GaussianMixture(
+                        n_components=n_clusters, n_init=5, random_state=RANDOM_STATE
+                    )
+                    gmm_labelings = [
+                        GaussianMixture(
+                            n_components=n_clusters, n_init=5, random_state=seed
+                        ).fit_predict(profiles)
+                        for seed in STABILITY_SEEDS
+                    ]
+                    ari = float(
+                        np.mean(
+                            [adjusted_rand_score(a, b) for a, b in combinations(gmm_labelings, 2)]
+                        )
+                    )
+                labels = model.fit_predict(profiles)
+                sizes = np.bincount(labels)
+                metrics = {
+                    "silhouette": silhouette_score(profiles, labels),
+                    "davies_bouldin": davies_bouldin_score(profiles, labels),
+                    "stability_ari": ari,
+                    "smallest_cluster_days": int(sizes.min()),
+                }
+                mlflow.log_params(
+                    {"model": model_name, "n_clusters": n_clusters, "days": len(profiles)}
+                )
+                mlflow.log_metrics(metrics)
+                mlflow.sklearn.log_model(
+                    model,
+                    name="model",
+                    signature=infer_signature(profiles, labels),
+                    input_example=profiles.head(3),
+                )
+                results.append(
+                    {
+                        "run_id": run.info.run_id,
+                        "model": model_name,
+                        "n_clusters": n_clusters,
+                        **metrics,
+                    }
+                )
             logger.info(
                 "k=%d silhouette=%.3f davies_bouldin=%.3f stability=%.3f smallest=%d",
                 n_clusters,
