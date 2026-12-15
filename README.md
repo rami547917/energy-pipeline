@@ -67,3 +67,12 @@ This repository uses two GitHub Actions workflows located in `.github/workflows/
 - **Workflow runs and logs**: Open the **Actions** tab on GitHub and select either **tests** or **refresh data**.
 - **Build status**: Check the **tests** badge at the top of this README.
 - **Refreshed dataset commits**: Check the repository commit history on `main` for commits titled `Refresh data YYYY-MM-DD`.
+
+## Monitoring
+
+Data quality and distribution drift are checked after each refresh using `python -m energy_pipeline.monitoring --check` (`src/energy_pipeline/monitoring.py`):
+
+- **Freshness**: Checks that the most recent hourly timestamp in `data/processed/energy_hourly.parquet` is at most **72 hours** old (`MAX_AGE_HOURS = 72`).
+- **Completeness**: Checks that at most **2% of hours** (`MAX_MISSING_HOURS_SHARE = 0.02`, i.e., at most 14 missing hours out of 720) are missing over the last 30 days (`CURRENT_DAYS = 30`).
+- **Drift**: Uses Evidently (`DataDriftPreset` with explicit Wasserstein distance `method="wasserstein"` and `DataSummaryPreset`) to compare the last 30 days against the same 30 calendar days one year earlier across `consumption_mw`, `temperature_c`, `wind_kmh`, `humidity_pct`, and `solar_mw`.
+- **What a red run means**: Freshness or completeness failures exit with code `1` (`CHECK FAILED`), turning the GitHub Actions workflow **red** and triggering failure notifications while keeping the last valid dataset intact. Drift is logged in `reports/monitoring.json` and `reports/monitoring.html` (uploaded as a 14-day artifact) without blocking the pipeline, because real seasonal or weather shifts are expected year-over-year.
